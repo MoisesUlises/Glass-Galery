@@ -9,12 +9,15 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Download project
         uses: actions/checkout@v4
 
       - name: Extract project ZIP
-        run: unzip -q Glass_Galery_Movil_Build.zip
+        run: |
+          mkdir -p glass_galery
+          unzip -oq Glass_Galery_Movil_Build.zip -d glass_galery
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -26,6 +29,50 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Fix Java Kotlin compatibility
+        working-directory: glass_galery
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+
+          s = s.replace(
+              'sourceCompatibility = JavaVersion.VERSION_1_8',
+              'sourceCompatibility = JavaVersion.VERSION_17'
+          )
+          s = s.replace(
+              'targetCompatibility = JavaVersion.VERSION_1_8',
+              'targetCompatibility = JavaVersion.VERSION_17'
+          )
+          s = s.replace(
+              'jvmTarget = "1.8"',
+              'jvmTarget = "17"'
+          )
+
+          if 'compileOptions {' not in s:
+              s = s.replace(
+                  'android {',
+                  '''android {
+                      compileOptions {
+                          sourceCompatibility = JavaVersion.VERSION_17
+                          targetCompatibility = JavaVersion.VERSION_17
+                      }'''
+              )
+
+          if 'kotlinOptions {' not in s:
+              s = s.replace(
+                  'android {',
+                  '''android {
+                      kotlinOptions {
+                          jvmTarget = "17"
+                      }'''
+              )
+
+          p.write_text(s)
+          PY
 
       - name: Build APK
         working-directory: glass_galery
